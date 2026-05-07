@@ -1,0 +1,21 @@
+{
+  "version": 2,
+  "crons": [
+    {
+      "path": "/api/cron/digest",
+      "schedule": "0 8 * * 1"
+    },
+    {
+      "path": "/api/cron/cleanup",
+      "schedule": "0 2 1 * *"
+    }
+  ],
+  "functions": {
+    "app/api/statements/upload/route.ts": {
+      "maxDuration": 60
+    },
+    "app/api/statements/[id]/process/route.ts": {
+      "maxDuration": 120
+    }
+  }
+}

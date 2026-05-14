@@ -3,7 +3,6 @@ import { createAdminSupabaseClient, logAuditAction } from '@/lib/supabase';
 import {
   hashPassword, verifyPassword, createAccessToken, createRefreshToken,
   setSessionCookies, clearSessionCookies, handleDevice, getDeviceHash,
-  generateVerificationToken,
 } from '@/lib/auth';
 import { getIP } from '@/lib/rate-limit';
 import { sendVerificationEmail } from '@/lib/email';
@@ -59,15 +58,15 @@ export async function POST_register(req: NextRequest): Promise<NextResponse> {
       await supabase.from('profiles').update({ phone, name }).eq('id', authData.user.id);
     }
 
-    // Generate email verification token and send
-    const verificationToken = generateVerificationToken();
-    const verificationUrl = `${process.env.NEXT_PUBLIC_APP_URL}/verify-email?token=${verificationToken}&userId=${authData.user.id}`;
-
-    // Store token (expires in 24h) using Supabase auth OTP mechanism
-    await supabase.auth.admin.generateLink({
+    // Generate verification link via Supabase
+    const { data: linkData } = await supabase.auth.admin.generateLink({
       type: 'signup',
       email: email.toLowerCase(),
+      password,
     });
+
+    const verificationUrl = linkData?.properties?.action_link
+      || `${process.env.NEXT_PUBLIC_APP_URL}/login`;
 
     await sendVerificationEmail(authData.user.id, email, name, verificationUrl);
 
@@ -165,7 +164,6 @@ export async function POST_login(req: NextRequest): Promise<NextResponse> {
       },
     });
 
-    // Set session cookies on the response
     const isProduction = process.env.NODE_ENV === 'production';
     response.cookies.set('mpesa_session', accessToken, {
       httpOnly: true, secure: isProduction, sameSite: 'lax', maxAge: 60 * 15, path: '/',
